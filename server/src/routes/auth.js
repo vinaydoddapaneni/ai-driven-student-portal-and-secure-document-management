@@ -32,7 +32,7 @@ authRouter.get('/google/callback', async (req, res, next) => {
     if (!code) return res.redirect(`${config.appUrl}/login?error=missing_code`);
 
     const { user } = await signInWithGoogle(String(code), req);
-    issueSession(res, user);
+    issueSession(req, res, user);
     res.redirect(`${config.appUrl}${entry.returnTo || '/portal'}`);
   } catch (err) {
     next(err);
@@ -49,7 +49,7 @@ authRouter.post('/demo', async (req, res, next) => {
     if (!isDemo()) return res.status(404).json({ error: 'Demo auth is disabled' });
     const { email } = z.object({ email: z.string().email() }).parse(req.body);
     const { user, profile } = await signInWithGoogle(email, req);
-    issueSession(res, user);
+    issueSession(req, res, user);
     res.json({ user: publicUser(user), profileId: profile?.id ?? null });
   } catch (err) {
     next(err);
@@ -69,7 +69,7 @@ authRouter.post('/staff/login', async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
     run(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`, user.id);
-    issueSession(res, user);
+    issueSession(req, res, user);
     audit({ ...req, user }, 'auth.staff.login', 'user', user.id);
     res.json({ user: publicUser(user) });
   } catch (err) {
@@ -79,7 +79,7 @@ authRouter.post('/staff/login', async (req, res, next) => {
 
 authRouter.post('/logout', (req, res) => {
   audit(req, 'auth.logout', 'user', req.user?.id ?? null);
-  clearSession(res);
+  clearSession(req, res);
   res.json({ ok: true });
 });
 

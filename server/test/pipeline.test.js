@@ -217,6 +217,43 @@ test('no password is ever persisted for an OAuth student', async () => {
   assert.ok(!tok.access_token_enc.includes('demo-access-token'), 'token must be encrypted at rest');
 });
 
+test('session cookie adapts to HTTP vs embedded HTTPS contexts', async () => {
+  // Local HTTP: a Secure cookie would be dropped by the browser, so we
+  // must stay on Lax.
+  const plain = await request(app)
+    .post('/api/auth/demo')
+    .send({ email: 'cookie.plain@example.com' })
+    .expect(200);
+  const plainCookie = plain.headers['set-cookie'][0];
+  assert.match(plainCookie, /SameSite=Lax/i);
+  assert.ok(!/;\s*Secure/i.test(plainCookie), 'must not be Secure over plain HTTP');
+
+  // Embedded HTTPS preview (iframe): the cookie is third-party, so it
+  // needs SameSite=None + Secure + Partitioned or the browser drops it
+  // and the app bounces back to /login.
+  const https = await request(app)
+    .post('/api/auth/demo')
+    .set('X-Forwarded-Proto', 'https')
+    .set('Origin', 'https://5173-sandbox.e2b.app')
+    .send({ email: 'cookie.https@example.com' })
+    .expect(200);
+  const httpsCookie = https.headers['set-cookie'][0];
+  assert.match(httpsCookie, /SameSite=None/i);
+  assert.match(httpsCookie, /;\s*Secure/i);
+  assert.match(httpsCookie, /Partitioned/i);
+
+  // And the session must actually round-trip in that context. We replay
+  // the cookie by hand rather than using request.agent, because the test
+  // client refuses to persist a Secure cookie over its plain-HTTP socket
+  // - a harness limitation, not app behaviour.
+  const me = await request(app)
+    .get('/api/auth/me')
+    .set('Cookie', httpsCookie.split(';')[0])
+    .set('X-Forwarded-Proto', 'https')
+    .expect(200);
+  assert.equal(me.body.user.email, 'cookie.https@example.com');
+});
+
 test('registration provisions an isolated folder for the student', async () => {
   const agent = request.agent(app);
   await agent.post('/api/auth/demo').send({ email: 'folder.user@example.com' }).expect(200);

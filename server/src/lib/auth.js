@@ -5,24 +5,64 @@ import { audit } from './audit.js';
 
 export const SESSION_COOKIE = 'sp_session';
 
-export function issueSession(res, user) {
+/**
+ * Is this request reaching us over HTTPS from the browser's point of view?
+ *
+ * We may sit behind a dev proxy or a hosted preview that terminates TLS,
+ * so the socket itself is often plain HTTP. Check, in order: Express's
+ * own flag (honours `trust proxy` + X-Forwarded-Proto), the forwarded
+ * header directly, then the Origin/Referer the browser sent.
+ */
+function isHttps(req) {
+  if (req?.secure) return true;
+  const xfp = req?.headers?.['x-forwarded-proto'];
+  if (xfp && String(xfp).split(',')[0].trim() === 'https') return true;
+  const source = req?.headers?.origin || req?.headers?.referer || '';
+  return source.startsWith('https://');
+}
+
+/**
+ * Cookie attributes for the current request.
+ *
+ * Over HTTPS we must use SameSite=None so the session survives being
+ * embedded in a cross-site iframe (hosted previews, LMS embeds). That
+ * combination is only legal alongside Secure, which is exactly why the
+ * two flags are derived together rather than hardcoded.
+ *
+ * Over plain HTTP (local dev) we keep SameSite=Lax, because a Secure
+ * cookie would simply be dropped on http://localhost.
+ */
+function cookieOptions(req) {
+  const https = isHttps(req) || isProd;
+  return {
+    httpOnly: true,
+    sameSite: https ? 'none' : 'lax',
+    secure: https,
+    // CHIPS. Chrome blocks third-party cookies even when they are
+    // SameSite=None, unless they opt into partitioned storage. The
+    // cookie is then keyed to the embedding site, which is precisely
+    // the isolation we want for an embedded portal.
+    ...(https ? { partitioned: true } : {}),
+    path: '/',
+  };
+}
+
+export function issueSession(req, res, user) {
   const token = jwt.sign(
     { sub: user.id, email: user.email, role: user.role, name: user.full_name },
     config.jwtSecret,
     { expiresIn: `${config.sessionHours}h` }
   );
   res.cookie(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isProd,
+    ...cookieOptions(req),
     maxAge: config.sessionHours * 3600 * 1000,
-    path: '/',
   });
   return token;
 }
 
-export function clearSession(res) {
-  res.clearCookie(SESSION_COOKIE, { path: '/' });
+// Attributes must match those used at set-time or the browser keeps the cookie.
+export function clearSession(req, res) {
+  res.clearCookie(SESSION_COOKIE, cookieOptions(req));
 }
 
 /** Populates req.user when a valid session exists. Never throws. */
