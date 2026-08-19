@@ -33,6 +33,17 @@ function isHttps(req) {
  * cookie would simply be dropped on http://localhost.
  */
 function cookieOptions(req) {
+  // An explicit mode always wins. Header sniffing is a best-effort
+  // fallback only: Vite's proxy strips X-Forwarded-Proto, and a
+  // same-origin GET sends no Origin, so `auto` can disagree between the
+  // login POST and the /auth/me that follows it. That disagreement is
+  // what made logout leave a stale cookie behind.
+  if (config.cookieMode === 'cross') {
+    return { httpOnly: true, sameSite: 'none', secure: true, partitioned: true, path: '/' };
+  }
+  if (config.cookieMode === 'lax') {
+    return { httpOnly: true, sameSite: 'lax', secure: false, path: '/' };
+  }
   const https = isHttps(req) || isProd;
   return {
     httpOnly: true,

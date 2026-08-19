@@ -70,6 +70,19 @@ export const config = {
   reviewSlaHours: num(process.env.REVIEW_SLA_HOURS, 48),
 
   demoAuth: bool(process.env.DEMO_AUTH, !process.env.GOOGLE_CLIENT_ID),
+
+  /**
+   * Cookie mode for the session.
+   *
+   *   auto   - Lax over plain HTTP, None+Secure+Partitioned over HTTPS.
+   *   cross  - always None+Secure+Partitioned. Required when the portal
+   *            is served over HTTPS and embedded in a cross-site iframe
+   *            (hosted previews), because request headers alone are not
+   *            a reliable signal: dev proxies drop X-Forwarded-Proto and
+   *            same-origin GETs send no Origin header.
+   *   lax    - always Lax. Plain-HTTP local development.
+   */
+  cookieMode: process.env.COOKIE_MODE || 'auto',
 };
 
 export const isProd = config.env === 'production';

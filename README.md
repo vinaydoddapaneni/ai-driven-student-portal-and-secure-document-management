@@ -215,3 +215,29 @@ Copy `.env.example` to `.env` to configure. `.env` and `data/` are both gitignor
 | GET | `/api/review/audit` | admin | Audit trail |
 | GET | `/api/portal/dashboard` | student | Verified shortlist + fallback |
 | GET | `/api/portal/status` | student | Progress + expected date |
+
+## Running the portal
+
+Two modes, both single-command:
+
+```bash
+npm run preview   # single origin on :5173 - use this for hosted/embedded previews
+npm run dev       # two processes, Vite proxies /api - convenient for hot reload
+```
+
+`preview` builds the client and serves it from the API process, so the page and
+`/api` share one origin. That is the reliable mode when the portal is embedded in
+an HTTPS iframe: no dev proxy in the path, and no cross-site cookie negotiation.
+
+### Session cookie (`COOKIE_MODE`)
+
+| Mode | Cookie | When |
+|---|---|---|
+| `auto` (default) | Lax on HTTP, None+Secure+Partitioned on HTTPS | Normal deployments |
+| `cross` | Always None+Secure+Partitioned | HTTPS **and** embedded in a cross-site iframe |
+| `lax` | Always Lax | Plain-HTTP local development |
+
+Header sniffing alone is not dependable: Vite's proxy strips `X-Forwarded-Proto`,
+and same-origin GETs send no `Origin`, so `auto` can classify the login POST and
+the `/auth/me` that follows it differently. Set `COOKIE_MODE` explicitly when the
+portal is embedded.

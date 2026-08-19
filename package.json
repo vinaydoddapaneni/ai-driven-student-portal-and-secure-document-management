@@ -5,9 +5,11 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
-    "start": "npm start -w server",
+    "start": "npm run build -w client && npm start -w server",
     "test": "npm test -w server",
-    "seed": "npm run seed -w server"
+    "seed": "npm run seed -w server",
+    "dev:proxy": "concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "preview": "npm run build -w client && COOKIE_MODE=cross PORT=5173 npm start -w server"
   },
   "repository": {
     "type": "git",
