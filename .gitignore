@@ -1,0 +1,26 @@
+node_modules/
+dist/
+build/
+
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+
+# Runtime data: the CRM database and student document folders.
+# These contain personal data and must never enter version control.
+data/
+server/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Logs / OS noise
+*.log
+npm-debug.log*
+.DS_Store
+.vscode/
+.idea/
+coverage/
+client/dist/
